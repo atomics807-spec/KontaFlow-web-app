@@ -93,7 +93,7 @@ describe("plan configuration validation", () => {
     planCode: "growth",
     name: "Growth",
     description: "For growing businesses",
-    priceMinor: "9900",
+    priceMinor: "300",
     currency: "xaf",
     billingInterval: "month",
     seats: "8",

@@ -143,7 +143,7 @@ export const legalPcm: LegalDoc[] = [
         ],
       },
       {
-        heading: "2. Essential cookies",
+        heading: "2. Cookie wey we need",
         paragraphs: [
           "KontaFlow dey use essential cookie for login and security. Supabase session cookie dey keep yu signed in and protect request. If yu block am, dashboard no go work.",
           "We still dey use locale cookie for language and workspace cookie for selected business. Block dem fit break login, language or workspace switching.",
@@ -230,7 +230,7 @@ export const legalPcm: LegalDoc[] = [
         ],
       },
       {
-        heading: "2. Paid plans",
+        heading: "2. Paid plan dem",
         paragraphs: [
           "Growth and Scale na monthly plan in FCFA. Before we turn on paid plan, we confirm di plan, price, currency, billing period and tax with yu.",
           "Paid plan dey arranged with di team while online billing dey roll out. We no go charge yu through di product without that confirmation.",

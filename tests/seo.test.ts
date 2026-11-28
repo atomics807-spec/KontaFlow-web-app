@@ -117,13 +117,13 @@ describe("structured data", () => {
     const software = softwareApplicationSchema({
       locale: "en",
       description: "Bookkeeping for African business.",
-      offers: [{ name: "Growth", price: "9900", priceCurrency: "XAF" }],
+      offers: [{ name: "Growth", price: "300", priceCurrency: "XAF" }],
     });
 
     expect(organization["@type"]).toBe("Organization");
     expect(organization.sameAs).toBeUndefined();
     expect(software["@type"]).toBe("SoftwareApplication");
-    expect((software.offers as { price: string }[])[0].price).toBe("9900");
+    expect((software.offers as { price: string }[])[0].price).toBe("300");
   });
 
   it("describes a glossary as a DefinedTermSet", () => {

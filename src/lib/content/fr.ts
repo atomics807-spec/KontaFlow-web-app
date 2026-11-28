@@ -326,7 +326,7 @@ export const fr: SiteContent = {
         },
         {
           name: "Growth",
-          price: "9 900",
+          price: "300",
           period: "FCFA / mois",
           description: "Pour une boutique ou une petite équipe au volume quotidien.",
           features: [
@@ -340,7 +340,7 @@ export const fr: SiteContent = {
         },
         {
           name: "Scale",
-          price: "29 900",
+          price: "700",
           period: "FCFA / mois",
           description: "Pour les équipes plus grandes et plusieurs points de vente.",
           features: [

@@ -42,7 +42,9 @@ works, but `supabase migration up` / `npm run db:push` is preferred.
 * i18n: dictionaries in `src/lib/i18n/dictionaries/{en,fr,pcm}.ts` share one
   shape. `pcm` is Cameroon Pidgin English; `wes` only survives as a legacy
   URL/translation-row alias that maps to `pcm`. Add the key to all three or
-  typecheck fails; `tests/i18n.test.ts` asserts parity. Use
+  typecheck fails; `tests/i18n.test.ts` asserts parity. `pcm` must be a complete
+  standalone dictionary, never `...en` spread fallback; `tests/pricing-pidgin.test.ts`
+  fails if a core screen silently reuses an English sentence. Use
   `interpolate()` for placeholders and plural blocks, and `intlLocale()` for
   dates/numbers. Tolgee overrides bundled values at runtime when configured.
 * Secrets are read only via `getPublicEnv()` / `getServerEnv()` from
@@ -529,7 +531,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 * Public marketing pages live under `src/app/[locale]/(marketing)` and must stay server-rendered. Never place tenant data or authenticated views in these routes.
 * All public metadata goes through `marketingMetadata` in `src/lib/seo.ts`. It owns the canonical URL, `en`/`fr`/`pcm` hreflang links, `x-default`, Open Graph and Twitter fields. Do not add a global canonical in the root layout: it would override every child page.
-* Pidgin pages append ` · Pidgin` to the display title because the `pcm` copy currently reuses English headlines. Keep titles unique across the 66 sitemap URLs.
+* Pidgin pages append ` · Pidgin` to the display title to keep translated titles distinguishable in search results. Keep titles unique across the 66 sitemap URLs.
 * Private route groups export `robots: { index: false, follow: false, nocache: true }`. `src/app/robots.ts` also disallows app, auth and API paths. Login and signup are intentionally `noindex` and absent from the sitemap.
 * `src/app/sitemap.ts` is the source of truth for indexable URLs. It includes only public marketing pages, legal documents and articles returned by `listPublishedArticles`. Drafts, future-dated articles, redirect aliases (`/product`, `/channels`, `/overview`) and private routes must not be added.
 * Articles require `author`, `publishedAt`, `updatedAt`, `status`, `locale`, `canonicalPath` and `tags`. Use `articleCanonicalPath` for links and sitemap entries. Article pages return `notFound()` for drafts, future posts and unknown slugs.

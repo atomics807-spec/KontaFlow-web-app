@@ -21,7 +21,7 @@ function entitlements(overrides: Partial<WorkspaceEntitlements> = {}): Workspace
     planCode: "growth",
     planName: "Growth",
     planDescription: "Growth plan",
-    priceMinor: 9900,
+    priceMinor: 300,
     currency: "XAF",
     status: "active",
     subscriptionReadable: true,

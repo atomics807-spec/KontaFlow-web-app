@@ -327,7 +327,7 @@ export const en: SiteContent = {
         },
         {
           name: "Growth",
-          price: "9,900",
+          price: "300",
           period: "FCFA / month",
           description: "For a shop or small team with daily volume.",
           features: [
@@ -341,7 +341,7 @@ export const en: SiteContent = {
         },
         {
           name: "Scale",
-          price: "29,900",
+          price: "700",
           period: "FCFA / month",
           description: "For larger teams and multi-branch operations.",
           features: [

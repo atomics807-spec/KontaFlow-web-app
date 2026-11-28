@@ -1773,6 +1773,12 @@ async function main(): Promise<void> {
       client,
       `select price_minor::text from subscription_plans where code = 'growth'`,
     );
+    eq("Growth catalogue price is 300 FCFA", growthPrice, "300");
+    eq(
+      "Scale catalogue price is 700 FCFA",
+      await scalar(client, `select price_minor::text from subscription_plans where code = 'scale'`),
+      "700",
+    );
     const paymentMerchantRef = "KF-TESTPAYMENT0001";
     const paymentTokenHash = "a".repeat(64);
     const paymentIdempotency = "11111111-1111-4111-8111-111111111111";
@@ -2981,7 +2987,7 @@ async function main(): Promise<void> {
       const result = await c.query<{ data: { saved: boolean } }>(
         `select public.platform_admin_save_plan('growth', jsonb_build_object(
            'name', 'Growth', 'description', 'For businesses that need deeper financial management.',
-           'priceMinor', 9900, 'currency', 'XAF', 'billingInterval', 'month', 'seats', 8,
+           'priceMinor', 300, 'currency', 'XAF', 'billingInterval', 'month', 'seats', 8,
            'workspaceLimit', 2, 'aiMessageLimit', 500, 'transactionLimit', 5000,
            'integrationLimit', 3, 'exportLimit', 200, 'sortOrder', 2, 'isActive', true,
            'features', jsonb_build_array(jsonb_build_object('code', 'budget_management', 'included', true, 'limit', null))
@@ -2993,7 +2999,7 @@ async function main(): Promise<void> {
     eq(
       "saving a plan updates its price",
       await scalar(client, `select price_minor::text from subscription_plans where code = 'growth'`),
-      "9900",
+      "300",
     );
     eq(
       "saving a plan updates its feature grant",
