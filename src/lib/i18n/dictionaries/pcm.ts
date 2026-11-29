@@ -1734,7 +1734,7 @@ export const pcm: Dictionary = {
     "environment": "Server configuration",
     "resend": "Resend email",
     "openai": "OpenAI",
-    "whatsapp": "WhatsApp Cloud API",
+    "whatsapp": "Twilio WhatsApp",
     "africasTalking": "Africa's Talking USSD",
     "paymentProvider": "Payment provider",
     "requiredEnv": "Environment variable wey we need",

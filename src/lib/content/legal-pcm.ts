@@ -201,7 +201,7 @@ export const legalPcm: LegalDoc[] = [
       {
         heading: "4. Subprocessors",
         paragraphs: [
-          "We rely on Supabase for hosting and database, Vercel and Cloudflare for deployment and edge delivery, Resend for email, Africa's Talking for SMS and USSD, Meta and approved providers for WhatsApp, and OpenAI for AI.",
+          "We rely on Supabase for hosting and database, Vercel and Cloudflare for deployment and edge delivery, Resend for email, Africa's Talking for SMS and USSD, Twilio for WhatsApp, and OpenAI for AI.",
           "Di provider wey dey active fit change by deployment. We require confidentiality and data-protection commitment and go communicate material change.",
         ],
       },

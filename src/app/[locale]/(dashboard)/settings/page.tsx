@@ -36,7 +36,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ local
   const dict = await getDictionary(locale);
   const context = await requireWorkspaceContext(locale);
   const { workspace } = context;
-  const whatsappNumber = getServerEnv().WHATSAPP_DISPLAY_PHONE_NUMBER ?? null;
+  const whatsappNumber = getServerEnv().TWILIO_WHATSAPP_NUMBER?.replace(/^whatsapp:/i, "") ?? null;
   const ussdServiceCode = getServerEnv().USSD_SERVICE_CODE ?? null;
 
   const canEdit = context.can("workspace:update");

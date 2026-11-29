@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | Authenticated user of another tenant | Knows table names, can call PostgREST directly with their JWT | RLS on every tenant table; workspace id taken from membership, not the request |
 | Malicious browser extension / XSS | Reads tokens from storage | Sessions live in cookies managed by `@supabase/ssr`; strict CSP; the app never writes tokens to `localStorage` |
-| Webhook spoofer | Posts to `/api/ussd`, `/api/whatsapp`, `/api/webhooks/payments/*` | Shared USSD token, Meta HMAC signature, per-payment callback token + optional HMAC, fail-closed when secrets are absent |
+| Webhook spoofer | Posts to `/api/ussd`, `/api/whatsapp`, `/api/webhooks/payments/*` | Shared USSD token, Twilio request signature, per-payment callback token + optional HMAC, fail-closed when secrets are absent |
 | Payment callback replayer | Replays a valid callback or changes its amount | `(provider, external_event_id)` deduplication; amount/currency/reference are re-read from the provider before activation |
 | Stolen service-role key | Full database access | Server-only env, never bundled; blast radius limited by audited RPCs and an out-of-band rotation runbook |
 | Abusive user | Costs via AI or floods | Per-plan monthly quota in Postgres, durable per-minute limiter, configured output-token cap |
@@ -140,12 +140,12 @@ short-lived signed URLs. No bucket has `public = true`.
 
 | Control | Implementation |
 | --- | --- |
-| Signature | `X-Hub-Signature-256` HMAC-SHA256 over the raw body, constant-time compare |
+| Signature | `X-Twilio-Signature` HMAC over the full URL and sorted form fields, validated with the Twilio SDK |
 | Shared token | USSD callback URL `?token=` or `x-ussd-token`, constant-time compare |
 | Replay tolerance | `claim_webhook_event` leases each provider message id once; transaction writes also use `client_generated_id` |
 | Rate limit | Per-phone sliding window (in-process) plus Postgres quota |
 | Body size | `/api/whatsapp` rejects bodies over 1 MB before parsing |
-| Fail closed | Missing app secret or service role returns 403/503, never "allow" |
+| Fail closed | Missing Twilio auth token or service role returns 403/503, never "allow" |
 
 ## WhatsApp channel security
 
@@ -161,8 +161,8 @@ short-lived signed URLs. No bucket has `public = true`.
   member is still active, is not restricted at platform level, belongs to an
   active workspace, and has the role required for the requested operation.
   Platform administrators cannot inherit tenant access through a phone link.
-* **Replay and concurrency.** The webhook verifies Meta's HMAC over the exact
-  raw body before parsing. Each `message:<wamid>` is claimed transactionally;
+* **Replay and concurrency.** The webhook validates Twilio's signature over the
+  full URL and form fields before parsing. Each `message:<MessageSid>` is claimed transactionally;
   processed and ignored events are terminal, failed events are retryable, and a
   concurrent worker's lease returns a retryable response instead of dropping
   the message.
@@ -372,7 +372,7 @@ action, entity and workspace — never full message bodies or credentials.
 ## Operational checklist
 
 - Rotate `SUPABASE_SERVICE_ROLE_KEY`, `OPENAI_API_KEY`, `RESEND_API_KEY`,
-  `WHATSAPP_ACCESS_TOKEN`, `CRON_SECRET`, `USSD_CALLBACK_TOKEN`, and the
+  `TWILIO_AUTH_TOKEN`, `CRON_SECRET`, `USSD_CALLBACK_TOKEN`, and the
   MTN/Orange/aggregator credentials and webhook secrets on a schedule.
 - Keep Supabase network restrictions / SSL enforcement on.
 - Enable Cloudflare WAF and rate limiting in front of `/api/*`.

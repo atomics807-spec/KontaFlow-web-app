@@ -1,12 +1,12 @@
 import "server-only";
 
-import { getServerEnv } from "@/lib/env";
+import twilio from "twilio";
+import { getPublicEnv, getServerEnv } from "@/lib/env";
 import { logger } from "@/lib/logger";
-import { safeEqual, verifyHmacSignature } from "@/lib/whatsapp/signature";
-
-export { safeEqual };
+import { twilioWhatsappAddress, whatsappPhoneDigits } from "@/lib/whatsapp/twilio";
 
 const TEXT_LIMIT = 4096;
+const REQUEST_TIMEOUT_MS = 10_000;
 
 export type WhatsappSendResult = {
   sent: boolean;
@@ -18,20 +18,13 @@ export type WhatsappSendResult = {
   retryable?: boolean;
 };
 
-type TemplateComponent = {
-  type: "header" | "body" | "button";
-  parameters?: { type: "text"; text: string }[];
-  sub_type?: string;
-  index?: string;
-};
-
 export function isWhatsappConfigured(): boolean {
   const env = getServerEnv();
-  return Boolean(env.WHATSAPP_ACCESS_TOKEN && env.WHATSAPP_PHONE_NUMBER_ID);
+  return Boolean(env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN && env.TWILIO_WHATSAPP_NUMBER);
 }
 
 export function whatsappRecipient(to: string): string {
-  return to.replace(/[^\d]/g, "");
+  return whatsappPhoneDigits(to);
 }
 
 export function isCustomerServiceWindowOpen(expiresAt: string | Date | null | undefined): boolean {
@@ -40,58 +33,76 @@ export function isCustomerServiceWindowOpen(expiresAt: string | Date | null | un
   return Number.isFinite(time) && time > Date.now();
 }
 
-async function graphRequest(body: Record<string, unknown>): Promise<WhatsappSendResult> {
+function twilioClient() {
   const env = getServerEnv();
-  if (!env.WHATSAPP_ACCESS_TOKEN || !env.WHATSAPP_PHONE_NUMBER_ID) {
+  return twilio(env.TWILIO_ACCOUNT_SID, env.TWILIO_AUTH_TOKEN, {
+    timeout: REQUEST_TIMEOUT_MS,
+    autoRetry: false,
+  });
+}
+
+function providerError(error: unknown): Omit<WhatsappSendResult, "sent" | "reason"> {
+  if (typeof error !== "object" || error === null) return { retryable: true };
+  const value = error as { status?: unknown; code?: unknown; message?: unknown };
+  const status = typeof value.status === "number" ? value.status : undefined;
+  const errorCode = value.code !== undefined && value.code !== null ? String(value.code) : undefined;
+  const errorTitle =
+    typeof value.message === "string" ? value.message.slice(0, 200) : undefined;
+  return {
+    status,
+    errorCode,
+    errorTitle,
+    retryable: status === undefined || status === 429 || status >= 500,
+  };
+}
+
+type TwilioMessagePayload = {
+  body?: string;
+  contentSid?: string;
+  contentVariables?: string;
+};
+
+async function sendMessage(to: string, payload: TwilioMessagePayload): Promise<WhatsappSendResult> {
+  const env = getServerEnv();
+  if (!env.TWILIO_ACCOUNT_SID || !env.TWILIO_AUTH_TOKEN || !env.TWILIO_WHATSAPP_NUMBER) {
     return { sent: false, reason: "not_configured" };
   }
 
-  const recipient = whatsappRecipient(String(body.to ?? ""));
+  const recipient = whatsappRecipient(to);
   if (!/^[1-9][0-9]{6,14}$/.test(recipient)) {
     return { sent: false, reason: "invalid_recipient" };
   }
 
+  const from = twilioWhatsappAddress(env.TWILIO_WHATSAPP_NUMBER);
+  if (!from) return { sent: false, reason: "not_configured" };
+
   try {
-    const response = await fetch(
-      `https://graph.facebook.com/${env.WHATSAPP_GRAPH_VERSION}/${env.WHATSAPP_PHONE_NUMBER_ID}/messages`,
-      {
-        method: "POST",
-        headers: {
-          authorization: `Bearer ${env.WHATSAPP_ACCESS_TOKEN}`,
-          "content-type": "application/json",
-        },
-        body: JSON.stringify({ ...body, to: recipient }),
-        signal: AbortSignal.timeout(10_000),
-      },
-    );
+    const message = await twilioClient().messages.create({
+      from,
+      to: twilioWhatsappAddress(recipient),
+      ...payload,
+      statusCallback: `${getPublicEnv().NEXT_PUBLIC_APP_URL.replace(/\/$/, "")}/api/whatsapp`,
+    });
 
-    const payload = (await response.json().catch(() => null)) as
-      | {
-          messages?: { id?: string }[];
-          error?: { message?: string; code?: number; error_subcode?: number; type?: string };
-        }
-      | null;
-
-    if (!response.ok) {
+    if (message.status === "failed" || message.errorCode) {
       logger.warn("whatsapp.send_failed", {
-        status: response.status,
-        code: payload?.error?.code,
-        subcode: payload?.error?.error_subcode,
+        status: message.status,
+        code: message.errorCode,
       });
       return {
         sent: false,
         reason: "provider_error",
-        status: response.status,
-        errorCode: payload?.error?.code ? String(payload.error.code) : String(response.status),
-        errorTitle: payload?.error?.message?.slice(0, 200) ?? "WhatsApp rejected the message",
-        retryable: response.status === 429 || response.status >= 500,
+        errorCode: message.errorCode ? String(message.errorCode) : undefined,
+        errorTitle: message.errorMessage?.slice(0, 200) ?? "Twilio rejected the message",
+        retryable: false,
       };
     }
 
-    return { sent: true, id: payload?.messages?.[0]?.id };
+    return { sent: true, id: message.sid };
   } catch (error) {
-    logger.error("whatsapp.send_error", { error });
-    return { sent: false, reason: "network_error", retryable: true };
+    const details = providerError(error);
+    logger.error("whatsapp.send_error", { ...details, error });
+    return { sent: false, reason: details.status === undefined ? "network_error" : "provider_error", ...details };
   }
 }
 
@@ -112,46 +123,23 @@ export async function sendWhatsappText(
   const text = body.trim().slice(0, TEXT_LIMIT);
   if (!text) return { sent: false, reason: "provider_error", errorTitle: "Empty message" };
 
-  return graphRequest({
-    messaging_product: "whatsapp",
-    recipient_type: "individual",
-    to,
-    type: "text",
-    text: { preview_url: false, body: text },
-  });
+  return sendMessage(to, { body: text });
 }
 
 /**
- * Approved templates are the only way to start a conversation or send outside
- * the customer-service window. The template must exist in the business
- * account; Meta owns approval and category rules.
+ * Twilio Content templates are allowed outside the 24-hour window. Variables
+ * are positional (`1`..`n`) in the template's approved body.
  */
 export async function sendWhatsappTemplate(
   to: string,
-  params: {
-    name: string;
-    language: string;
-    components?: TemplateComponent[];
-  },
+  options: { contentSid: string; variables: string[] },
 ): Promise<WhatsappSendResult> {
-  return graphRequest({
-    messaging_product: "whatsapp",
-    recipient_type: "individual",
-    to,
-    type: "template",
-    template: {
-      name: params.name,
-      language: { code: params.language },
-      ...(params.components?.length ? { components: params.components } : {}),
-    },
+  if (!options.contentSid) return { sent: false, reason: "not_configured" };
+  const contentVariables = Object.fromEntries(
+    options.variables.map((value, index) => [String(index + 1), value]),
+  );
+  return sendMessage(to, {
+    contentSid: options.contentSid,
+    contentVariables: JSON.stringify(contentVariables),
   });
-}
-
-/** Verifies Meta's X-Hub-Signature-256 over the exact raw body. */
-export function verifyWhatsappSignature(rawBody: string, header: string | null): boolean {
-  return verifyHmacSignature(rawBody, header, getServerEnv().WHATSAPP_APP_SECRET ?? null);
-}
-
-export function verifyWhatsappChallenge(token: string | null, expected: string | null): boolean {
-  return Boolean(token && expected && safeEqual(token, expected));
 }

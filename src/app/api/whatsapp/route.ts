@@ -1,33 +1,17 @@
-import { getServerEnv } from "@/lib/env";
+import { getPublicEnv, getServerEnv } from "@/lib/env";
 import { hasServiceRole } from "@/lib/supabase/admin";
 import { logger } from "@/lib/logger";
+import { processWhatsappInboundMessage, processWhatsappStatus } from "@/lib/whatsapp/processor";
 import {
-  verifyWhatsappChallenge,
-  verifyWhatsappSignature,
-} from "@/lib/integrations/whatsapp";
-import { processWhatsappWebhook } from "@/lib/whatsapp/processor";
-import type { WhatsappWebhookPayload } from "@/lib/whatsapp/payload";
+  parseTwilioWhatsappWebhook,
+  twilioWebhookUrl,
+  verifyTwilioRequest,
+} from "@/lib/whatsapp/twilio";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const MAX_BODY_BYTES = 1_000_000;
-
-export async function GET(request: Request) {
-  const url = new URL(request.url);
-  const mode = url.searchParams.get("hub.mode");
-  const token = url.searchParams.get("hub.verify_token");
-  const challenge = url.searchParams.get("hub.challenge") ?? "";
-  const expected = getServerEnv().WHATSAPP_VERIFY_TOKEN ?? null;
-
-  if (mode === "subscribe" && verifyWhatsappChallenge(token, expected) && challenge) {
-    return new Response(challenge, {
-      status: 200,
-      headers: { "content-type": "text/plain", "cache-control": "no-store" },
-    });
-  }
-  return new Response("Forbidden", { status: 403, headers: { "cache-control": "no-store" } });
-}
 
 export async function POST(request: Request) {
   const declaredLength = Number(request.headers.get("content-length") ?? 0);
@@ -41,35 +25,50 @@ export async function POST(request: Request) {
     return new Response("Payload too large", { status: 413 });
   }
 
-  if (!verifyWhatsappSignature(raw, request.headers.get("x-hub-signature-256"))) {
-    logger.warn("whatsapp.bad_signature");
-    return new Response("Forbidden", { status: 403 });
+  const env = getServerEnv();
+  if (!env.TWILIO_ACCOUNT_SID || !env.TWILIO_AUTH_TOKEN || !env.TWILIO_WHATSAPP_NUMBER) {
+    logger.error("whatsapp.twilio_missing");
+    return new Response("Not configured", { status: 503 });
   }
-
   if (!hasServiceRole()) {
     logger.error("whatsapp.service_role_missing");
     return new Response("Not configured", { status: 503 });
   }
 
-  let payload: WhatsappWebhookPayload;
-  try {
-    payload = JSON.parse(raw) as WhatsappWebhookPayload;
-  } catch {
-    return new Response("Bad payload", { status: 400 });
+  const form = Object.fromEntries(new URLSearchParams(raw)) as Record<string, string>;
+  if (
+    !verifyTwilioRequest({
+      authToken: env.TWILIO_AUTH_TOKEN,
+      signature: request.headers.get("x-twilio-signature"),
+      url: twilioWebhookUrl(getPublicEnv().NEXT_PUBLIC_APP_URL),
+      form,
+      signatureSettings: request.headers.get("x-twilio-webhooks-signature-settings"),
+    })
+  ) {
+    logger.warn("whatsapp.bad_signature");
+    return new Response("Forbidden", { status: 403 });
   }
 
-  if (payload.object !== "whatsapp_business_account") {
+  const event = parseTwilioWhatsappWebhook(form);
+  if (event.kind === "ignored") {
+    logger.warn("whatsapp.ignored_payload", { reason: event.reason });
     return new Response("OK", { status: 200, headers: { "cache-control": "no-store" } });
   }
 
-  try {
-    const result = await processWhatsappWebhook(payload);
-    if (result.retryable) {
-      return new Response("Retry", { status: 500, headers: { "cache-control": "no-store" } });
-    }
-    return new Response("OK", { status: 200, headers: { "cache-control": "no-store" } });
-  } catch (error) {
-    logger.error("whatsapp.webhook_failed", { error });
+  const result =
+    event.kind === "status"
+      ? await processWhatsappStatus({
+          status: event.status,
+          metadata: event.metadata,
+        })
+      : await processWhatsappInboundMessage({
+          message: event.message,
+          metadata: event.metadata,
+          displayName: event.displayName,
+        });
+
+  if (result.retryable) {
     return new Response("Retry", { status: 500, headers: { "cache-control": "no-store" } });
   }
+  return new Response("OK", { status: 200, headers: { "cache-control": "no-store" } });
 }

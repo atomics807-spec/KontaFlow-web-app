@@ -2,13 +2,13 @@ import "server-only";
 
 import { AppError } from "@/lib/errors";
 import { getServerEnv } from "@/lib/env";
+import { isWhatsappConfigured, sendWhatsappTemplate } from "@/lib/integrations/whatsapp";
 import { logger } from "@/lib/logger";
 import { consumeRateLimit } from "@/lib/security/durable-rate-limit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { generateOtp, hashOtp, OTP_COOLDOWN_SECONDS, OTP_TTL_MS } from "@/lib/security/otp";
 import { normalizePhone } from "@/lib/validation/phone";
 import { channelAddressCandidates } from "@/lib/channels";
-import { isWhatsappConfigured, sendWhatsappTemplate } from "@/lib/integrations/whatsapp";
 import { auditWhatsappEvent } from "@/lib/whatsapp/messages";
 import { WHATSAPP_LINK_OTP_PURPOSE } from "@/lib/whatsapp/commands";
 import type { ChannelIdentityRow } from "@/types/database";
@@ -160,11 +160,10 @@ export async function requestWhatsappLink(params: {
 
   const env = getServerEnv();
   let templateSent = false;
-  if (env.WHATSAPP_VERIFICATION_TEMPLATE_NAME && isWhatsappConfigured()) {
+  if (env.TWILIO_VERIFICATION_CONTENT_SID && isWhatsappConfigured()) {
     const result = await sendWhatsappTemplate(address, {
-      name: env.WHATSAPP_VERIFICATION_TEMPLATE_NAME,
-      language: env.WHATSAPP_VERIFICATION_TEMPLATE_LANG,
-      components: [{ type: "body", parameters: [{ type: "text", text: code }] }],
+      contentSid: env.TWILIO_VERIFICATION_CONTENT_SID,
+      variables: [code],
     });
     templateSent = result.sent;
     if (!result.sent) {

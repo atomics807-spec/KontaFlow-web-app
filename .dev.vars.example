@@ -2,3 +2,11 @@
 # This file only selects the Next.js env file. Application secrets belong in
 # .env.local for `next dev`, or in Wrangler secrets for a Worker preview.
 NEXTJS_ENV=development
+
+# Twilio WhatsApp secrets. Keep these in .env.local for `next dev` or add them
+# as Wrangler secrets for a Worker preview.
+TWILIO_ACCOUNT_SID=""
+TWILIO_AUTH_TOKEN=""
+TWILIO_WHATSAPP_NUMBER=""
+TWILIO_VERIFICATION_CONTENT_SID=""
+TWILIO_REPORT_CONTENT_SID=""

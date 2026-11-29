@@ -47,7 +47,7 @@ Set every variable from `.env.example`. The minimum for a working app:
 | `SMS_PROVIDER=africastalking` + `AFRICASTALKING_*` | Phone OTP; `none` blocks onboarding, `console` is local-only |
 | `OTP_HMAC_SECRET` | Dedicated 32-byte secret; do not reuse the service-role key |
 | `USSD_SERVICE_CODE`, `USSD_CALLBACK_TOKEN` | Africa's Talking callback |
-| `WHATSAPP_*` | Phone number id, access token, verify token, app secret, templates |
+| `TWILIO_*` | Twilio account SID, auth token and WhatsApp sender number |
 | `PAYMENT_MODE` | `disabled` (default), `sandbox` or `production` |
 | `PAYMENT_PROVIDER` | Optional allow-list: `none`, `mtn-momo`, `orange-money`, `aggregator` |
 | `MTN_MOMO_*`, `ORANGE_MONEY_*`, `PAYMENT_AGGREGATOR_*` | Provider credentials and callback secrets |
@@ -169,8 +169,8 @@ npm run deploy:cron:cloudflare
 2. Record income and expense; dashboard and reports reflect them.
 3. Invite a teammate, accept the link in a private window, verify isolation in
    the new session.
-4. `GET /api/whatsapp?hub.mode=subscribe&hub.verify_token=...&hub.challenge=ok`
-   returns `ok`; a signed POST reaches the assistant.
+4. A Twilio-signed form POST to `/api/whatsapp` reaches the assistant; a
+   missing or forged `X-Twilio-Signature` is rejected.
 5. `curl -H "Authorization: Bearer $CRON_SECRET" https://.../api/cron/daily-digest`
    and `/api/cron/trial-reminders` return `{ "processed": n, ... }`.
 6. `GET /api/health` returns 200 with `checks.database=ok`; response headers

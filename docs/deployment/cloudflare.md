@@ -59,9 +59,9 @@ npx wrangler secret put OTP_HMAC_SECRET
 npx wrangler secret put RESEND_API_KEY
 npx wrangler secret put OPENAI_API_KEY
 npx wrangler secret put USSD_CALLBACK_TOKEN
-npx wrangler secret put WHATSAPP_ACCESS_TOKEN
-npx wrangler secret put WHATSAPP_APP_SECRET
-npx wrangler secret put WHATSAPP_VERIFY_TOKEN
+npx wrangler secret put TWILIO_ACCOUNT_SID
+npx wrangler secret put TWILIO_AUTH_TOKEN
+npx wrangler secret put TWILIO_WHATSAPP_NUMBER
 npx wrangler secret put HEALTHCHECK_TOKEN
 # Add the payment provider secrets you use.
 ```

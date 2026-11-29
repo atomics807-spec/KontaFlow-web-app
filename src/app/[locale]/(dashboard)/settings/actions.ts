@@ -248,7 +248,7 @@ export async function linkChannelAction(_prev: FormState, formData: FormData): P
         locale,
       });
       const business =
-        getServerEnv().WHATSAPP_DISPLAY_PHONE_NUMBER ?? dict.settings.whatsappBusinessFallback;
+        getServerEnv().TWILIO_WHATSAPP_NUMBER?.replace(/^whatsapp:/i, "") ?? dict.settings.whatsappBusinessFallback;
       const message = interpolate(dict.settings.whatsappLinkRequested, {
         code: result.code,
         phone: result.address,

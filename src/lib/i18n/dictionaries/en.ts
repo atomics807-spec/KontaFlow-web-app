@@ -1782,7 +1782,7 @@ export const en = {
     environment: "Server configuration",
     resend: "Resend email",
     openai: "OpenAI",
-    whatsapp: "WhatsApp Cloud API",
+    whatsapp: "Twilio WhatsApp",
     africasTalking: "Africa's Talking USSD",
     paymentProvider: "Payment provider",
     requiredEnv: "Required environment variables",

@@ -43,12 +43,11 @@ export default async function AdminIntegrationsPage({ params }: { params: Promis
     {
       key: "whatsapp",
       label: copy.whatsapp,
-      env: ["WHATSAPP_PHONE_NUMBER_ID", "WHATSAPP_ACCESS_TOKEN", "WHATSAPP_VERIFY_TOKEN", "WHATSAPP_APP_SECRET"],
+      env: ["TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_WHATSAPP_NUMBER"],
       configured: Boolean(
-        process.env.WHATSAPP_PHONE_NUMBER_ID &&
-          process.env.WHATSAPP_ACCESS_TOKEN &&
-          process.env.WHATSAPP_VERIFY_TOKEN &&
-          process.env.WHATSAPP_APP_SECRET,
+        process.env.TWILIO_ACCOUNT_SID &&
+          process.env.TWILIO_AUTH_TOKEN &&
+          process.env.TWILIO_WHATSAPP_NUMBER,
       ),
     },
     {

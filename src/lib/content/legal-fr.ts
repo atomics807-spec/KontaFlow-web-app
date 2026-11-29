@@ -224,7 +224,7 @@ export const legalFr: LegalDoc[] = [
       {
         heading: "4. Sous-traitants",
         paragraphs: [
-          "Le service s'appuie sur Supabase (hébergement et base de données), Vercel et Cloudflare (déploiement et diffusion), Resend (e-mail), Africa's Talking (SMS et USSD), Meta et ses prestataires approuvés (WhatsApp), et OpenAI (IA).",
+          "Le service s'appuie sur Supabase (hébergement et base de données), Vercel et Cloudflare (déploiement et diffusion), Resend (e-mail), Africa's Talking (SMS et USSD), Twilio (WhatsApp), et OpenAI (IA).",
           "Les fournisseurs activés peuvent varier selon le déploiement. Nous exigeons des engagements appropriés de confidentialité et de protection des données et communiquons les changements importants.",
         ],
       },

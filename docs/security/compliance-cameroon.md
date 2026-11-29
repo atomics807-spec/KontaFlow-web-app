@@ -39,7 +39,7 @@ not the gazette): [DLA Piper — Data protection laws in Cameroon](https://www.d
 | Security and confidentiality | RLS on every tenant table, private storage, HttpOnly cookies, strict headers, CSRF checks, durable rate limits | `supabase/migrations`, `src/lib/security` |
 | Breach detection | Append-only `security_events`, audit trail, webhook signature failures, rate-limit hits | `security_events`, `audit_logs`, `docs/security/incident-response.md` |
 | Data minimisation | AI history is bounded and purgeable; logs redact secrets and message bodies; receipts are validated before storage | `src/lib/ai`, `src/lib/logger.ts`, `src/lib/security/file-validation.ts` |
-| Processor management | Supabase, OpenAI, Resend, Africa's Talking, Meta, Vercel/Cloudflare are documented subprocessors; each needs a DPA and transfer review | `docs/integrations`, procurement |
+| Processor management | Supabase, OpenAI, Resend, Africa's Talking, Twilio, Vercel/Cloudflare are documented subprocessors; each needs a DPA and transfer review | `docs/integrations`, procurement |
 | International transfers | Hosting and AI processing may leave Cameroon; record the transfer basis and give notice in the privacy policy | Legal review before launch |
 | Electronic communications privacy | TLS in transit, no message bodies in audit metadata, WhatsApp opt-out and 24-hour window, USSD shared token | `docs/security/security.md` |
 | Cybercrime prevention | Least privilege, service-role isolation, audit trail, upload scanning hook, incident response, abuse monitoring | `src/lib/security`, `src/lib/permissions.ts` |

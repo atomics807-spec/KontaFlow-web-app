@@ -3,7 +3,7 @@ import "server-only";
 import { hashOtp, OTP_MAX_ATTEMPTS } from "@/lib/security/otp";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { channelAddressCandidates } from "@/lib/channels";
-import { safeEqual } from "@/lib/whatsapp/signature";
+import { safeEqual } from "@/lib/security/safe-equal";
 import { WHATSAPP_CONSENT_VERSION, WHATSAPP_LINK_OTP_PURPOSE } from "@/lib/whatsapp/commands";
 import { buildChannelAccess, type ChannelAccess } from "@/lib/channels/access";
 import type { ChannelIdentityRow } from "@/types/database";
@@ -53,7 +53,7 @@ export async function touchWhatsappInbound(params: {
     .maybeSingle();
   if (readError) throw new Error("Could not read the WhatsApp window");
 
-  // Meta can deliver out of order; an older message must not shorten a newer window.
+  // Twilio can deliver out of order; an older message must not shorten a newer window.
   if (current?.last_inbound_at && new Date(current.last_inbound_at).getTime() > params.at.getTime()) {
     return {
       windowExpiresAt:

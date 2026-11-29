@@ -89,8 +89,12 @@ function checkEnv(): void {
     report(present("OPENAI_API_KEY") ? "pass" : "warn", "OPENAI_API_KEY is set (assistant enabled)");
     report(env("USSD_CALLBACK_TOKEN").length >= 16 ? "pass" : "fail", "USSD_CALLBACK_TOKEN is at least 16 characters");
     report(
-      env("WHATSAPP_VERIFY_TOKEN").length >= 16 && env("WHATSAPP_APP_SECRET").length >= 16 ? "pass" : "fail",
-      "WhatsApp verify token and app secret are configured",
+      env("TWILIO_ACCOUNT_SID").startsWith("AC") &&
+        env("TWILIO_AUTH_TOKEN").length >= 16 &&
+        Boolean(env("TWILIO_WHATSAPP_NUMBER"))
+        ? "pass"
+        : "fail",
+      "Twilio WhatsApp account SID, auth token and sender are configured",
     );
     report(env("HEALTHCHECK_TOKEN").length >= 16 ? "pass" : "warn", "HEALTHCHECK_TOKEN protects the readiness endpoint");
 

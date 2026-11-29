@@ -1,10 +1,10 @@
 import { getServerEnv } from "@/lib/env";
+import { safeEqual } from "@/lib/security/safe-equal";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendEmail } from "@/lib/integrations/email";
 import {
   isCustomerServiceWindowOpen,
   isWhatsappConfigured,
-  safeEqual,
   sendWhatsappTemplate,
   sendWhatsappText,
 } from "@/lib/integrations/whatsapp";
@@ -307,16 +307,10 @@ async function deliverWhatsapp(
     ? await sendWhatsappText(identity.address, message.whatsappText, {
         customerServiceWindowExpiresAt: identity.service_window_expires_at!,
       })
-    : env.WHATSAPP_REPORT_TEMPLATE_NAME
+    : env.TWILIO_REPORT_CONTENT_SID
       ? await sendWhatsappTemplate(identity.address, {
-          name: env.WHATSAPP_REPORT_TEMPLATE_NAME,
-          language: env.WHATSAPP_REPORT_TEMPLATE_LANG,
-          components: [
-            {
-              type: "body",
-              parameters: message.whatsappTemplateParams.map((text) => ({ type: "text" as const, text })),
-            },
-          ],
+          contentSid: env.TWILIO_REPORT_CONTENT_SID,
+          variables: message.whatsappTemplateParams,
         })
       : { sent: false, reason: "outside_window" as const };
 

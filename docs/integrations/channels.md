@@ -30,15 +30,13 @@ Summary:
 * `AFRICASTALKING_API_KEY` is reserved for outbound SMS; the USSD callback uses
   the service-role Supabase client.
 
-## WhatsApp Business Platform (Meta Cloud API)
+## WhatsApp (Twilio)
 
-Endpoints:
-
-* `GET /api/whatsapp` — verification handshake (`hub.mode=subscribe`,
-  `hub.verify_token` must equal `WHATSAPP_VERIFY_TOKEN`, constant-time compare).
-* `POST /api/whatsapp` — webhook. Requires a valid
-  `X-Hub-Signature-256` HMAC over the raw body using `WHATSAPP_APP_SECRET`.
-  Missing secret ⇒ 403 (fail closed). Bodies over 1 MB are rejected.
+Endpoint: `POST /api/whatsapp` (`application/x-www-form-urlencoded`). Twilio
+signs every request with `X-Twilio-Signature`; the route validates the
+signature against `TWILIO_AUTH_TOKEN` over the canonical public URL
+(`NEXT_PUBLIC_APP_URL` + `/api/whatsapp`) and the sorted form fields. Missing or invalid signatures return 403. There is no GET
+challenge or Meta handshake.
 
 ### Linking a number
 
@@ -50,26 +48,25 @@ Browser possession of a code is not proof.
    an HMAC of a six-digit code (`verification_code_hash`), a 10-minute expiry
    and a 0/5 attempt counter. The plaintext code is returned to the browser
    once and never stored.
-2. If `WHATSAPP_VERIFICATION_TEMPLATE_NAME` is configured, an approved
-   authentication template is sent through the Cloud API. The template is
-   optional; the code is always shown in the app.
-3. The user sends `VERIFY 123456` from that WhatsApp number. The webhook
-   verifies the HMAC, resolves the pending row, checks expiry/attempts, and
-   marks it verified with `consent_at` and `consent_version`.
-4. If the number is already verified or belongs to another workspace, the
+2. The user sends `VERIFY 123456` from that WhatsApp number. The webhook
+   validates the Twilio signature, resolves the pending row, checks
+   expiry/attempts, and marks it verified with `consent_at` and
+   `consent_version`.
+3. If the number is already verified or belongs to another workspace, the
    request is rejected. Unlink removes the row; the unique `(channel, address)`
    constraint prevents duplicates.
 
-Authenticated clients no longer insert `channel_identities` directly: the
+Authenticated clients do not insert `channel_identities` directly: the
 migration revokes insert/update/delete and the link workflow runs on the
 service role after an active-membership and restriction check.
 
 ### Message pipeline
 
-1. Verify the Meta HMAC over the raw body.
-2. Claim each `message:<wamid>` once with `claim_webhook_event`; duplicates and
-   concurrent deliveries are skipped. A two-minute lease allows crash
-   recovery. Failures stay reclaimable; processed rows are terminal.
+1. Parse Twilio's form fields: `MessageSid`/`SmsMessageSid`, `From`, `To`,
+   `Body`, `ProfileName`, `NumMedia` and `WaId`.
+2. Validate the Twilio signature, then claim each `message:<MessageSid>` once
+   with `claim_webhook_event`. Duplicates and concurrent deliveries are
+   skipped. A two-minute lease allows crash recovery.
 3. Resolve the sender through `channel_identities`. Pending rows may only
    complete the `VERIFY` challenge; commands require a verified row. In both
    cases re-check that the linked member is active, unrestricted, and still has
@@ -78,7 +75,12 @@ service role after an active-membership and restriction check.
 5. Route the text deterministically, or fall back to the assistant with the
    same audited tools as the web app (`serviceRole: true`).
 6. Log inbound/outbound messages, update delivery statuses, and return 200 so
-   Meta stops retrying. Genuine processing failures return 500.
+   Twilio stops retrying. Genuine processing failures return 500.
+
+Twilio status callbacks use the same endpoint with `MessageStatus` instead of
+`Body`. `queued`, `sent`, `delivered`, `read`, `failed` and `undelivered` are
+recorded; `undelivered` is stored as `failed` with the provider error code.
+Outbound messages set `StatusCallback` to `<NEXT_PUBLIC_APP_URL>/api/whatsapp`.
 
 ### Commands
 
@@ -100,29 +102,32 @@ profile locale.
 ### Windows, consent and provider limits
 
 * Free-form replies are only sent inside the 24-hour window. Outside it the
-  adapter refuses (`outside_window`); an approved template is required.
+  adapter refuses (`outside_window`). The scheduled report uses
+  `TWILIO_REPORT_CONTENT_SID` when configured; otherwise it is skipped. The
+  link code uses `TWILIO_VERIFICATION_CONTENT_SID` when configured.
 * `STOP` sets `opted_out_at`; all non-consent messages then receive the opt-out
   reply until `START`.
-* Delivery statuses (`sent`, `delivered`, `read`, `failed`) are recorded without
-  regressing to an earlier state. Provider error code/title are stored for
-  support.
+* Delivery statuses (`queued`, `sent`, `delivered`, `read`, `failed`) are
+  recorded without regressing to an earlier state. Provider error code/title
+  are stored for support.
 * Message ids and tool writes are idempotent. The assistant derives a stable
   per-message, per-tool-call key from `wa:<message-id>` and hashes it into
-  `client_generated_id`, so a Meta retry cannot create a second transaction
+  `client_generated_id`, so a Twilio retry cannot create a second transaction
   while two entries in one message stay distinct.
 
 ### Configuration
 
-Create a Meta app, add the WhatsApp product, subscribe the webhook to
-`messages`, and set:
+Create a Twilio WhatsApp sender, then set its inbound webhook and status
+callback to `https://<your-domain>/api/whatsapp`, and set:
 
-* `WHATSAPP_VERIFY_TOKEN` — handshake token.
-* `WHATSAPP_APP_SECRET` — signs every webhook; required.
-* `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` — outbound sends.
-* `WHATSAPP_BUSINESS_ACCOUNT_ID` — rejects events for other WABAs.
-* `WHATSAPP_GRAPH_VERSION` — Graph API version (default `v27.0`).
-* `WHATSAPP_DISPLAY_PHONE_NUMBER` — business number shown in instructions.
-* `WHATSAPP_VERIFICATION_TEMPLATE_NAME` / `_LANG` — optional link template.
+* `TWILIO_ACCOUNT_SID` — Twilio account SID.
+* `TWILIO_AUTH_TOKEN` — signs and validates every webhook; required.
+* `TWILIO_WHATSAPP_NUMBER` — Twilio WhatsApp sender in E.164 form, for example
+  `+14155238886`. The adapter adds the `whatsapp:` prefix.
+* `TWILIO_REPORT_CONTENT_SID` — optional approved Content template for reports,
+  with five positional variables (workspace, period, income, expenses, net).
+* `TWILIO_VERIFICATION_CONTENT_SID` — optional approved Content template for the
+  link code, with one positional variable (code).
 * `RATE_LIMIT_WHATSAPP_PER_MINUTE` — per-sender inbound limit.
 
 ## OpenAI — assistant

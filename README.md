@@ -12,7 +12,7 @@ automatic reports in English, French or Cameroon Pidgin English.
 * Next.js 16 (App Router), React 19, strict TypeScript, Tailwind CSS v4
 * Supabase (Postgres + RLS, Auth, Storage)
 * OpenAI Responses API with schema-constrained tool calling (server-side only)
-* Resend email, Africa's Talking USSD, Meta WhatsApp Cloud API
+* Resend email, Africa's Talking USSD, Twilio WhatsApp
 * Recharts + Lucide + Motion
 * Vitest unit tests, a Postgres integration suite with tenant-isolation checks,
   and Playwright desktop/mobile journeys

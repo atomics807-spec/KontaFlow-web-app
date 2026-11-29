@@ -25,115 +25,84 @@ import {
   updateWhatsappDeliveryStatus,
 } from "@/lib/whatsapp/messages";
 import {
-  messageDate,
-  messageEvents,
   messageText,
-  statusDate,
-  statusEvents,
   type WhatsappInboundMessage,
   type WhatsappMetadata,
-  type WhatsappWebhookPayload,
+  type WhatsappStatus,
 } from "@/lib/whatsapp/payload";
 import { parseWhatsappIntent } from "@/lib/whatsapp/commands";
 import type { Dictionary } from "@/lib/i18n/dictionaries/en";
 
 const WINDOW_MS = 24 * 60 * 60 * 1000;
 
-export async function processWhatsappWebhook(payload: WhatsappWebhookPayload): Promise<{ retryable: boolean }> {
-  const env = getServerEnv();
-  const filtered: WhatsappWebhookPayload = {
-    ...payload,
-    entry: (payload.entry ?? []).filter(
-      (entry) =>
-        !env.WHATSAPP_BUSINESS_ACCOUNT_ID ||
-        !entry.id ||
-        entry.id === env.WHATSAPP_BUSINESS_ACCOUNT_ID,
-    ),
-  };
+export async function processWhatsappInboundMessage(params: {
+  message: WhatsappInboundMessage;
+  metadata: WhatsappMetadata;
+  displayName?: string;
+  receivedAt?: Date;
+}): Promise<{ retryable: boolean }> {
+  const { message, metadata, displayName } = params;
+  if (!message.id || !message.from) return { retryable: false };
 
-  let retryable = false;
+  const admin = createAdminClient();
+  const { data: claim, error: claimError } = await admin.rpc("claim_webhook_event", {
+    p_provider: "whatsapp",
+    p_external_id: `message:${message.id}`,
+    p_payload: { messageId: message.id, type: message.type ?? "unknown" },
+  });
 
-  for (const event of statusEvents(filtered)) {
-    if (
-      env.WHATSAPP_PHONE_NUMBER_ID &&
-      event.metadata.phone_number_id &&
-      event.metadata.phone_number_id !== env.WHATSAPP_PHONE_NUMBER_ID
-    ) {
-      continue;
-    }
-    try {
-      await updateWhatsappDeliveryStatus({
-        status: event.status,
-        metadata: event.metadata,
-        receivedAt: statusDate(event.status),
-      });
-    } catch (error) {
-      logger.error("whatsapp.status_failed", { error });
-      retryable = true;
-    }
+  if (claimError) {
+    logger.error("whatsapp.claim_failed", { error: claimError });
+    return { retryable: true };
+  }
+  if (!claim?.claimed) {
+    logger.info("whatsapp.duplicate_message", { messageId: message.id, status: claim?.status });
+    return { retryable: claim?.status === "processing" };
   }
 
-  // Process the whole batch. Truncating would be unrecoverable: Meta retries
-  // the same batch, so the tail would never be reached.
-  for (const event of messageEvents(filtered)) {
-    const message = event.message;
-    if (!message.id || !message.from) continue;
-
-    if (
-      env.WHATSAPP_PHONE_NUMBER_ID &&
-      event.metadata.phone_number_id &&
-      event.metadata.phone_number_id !== env.WHATSAPP_PHONE_NUMBER_ID
-    ) {
-      logger.warn("whatsapp.wrong_phone_number_id", { messageId: message.id });
-      continue;
-    }
-
-    const admin = createAdminClient();
-    const { data: claim, error: claimError } = await admin.rpc("claim_webhook_event", {
-      p_provider: "whatsapp",
-      p_external_id: `message:${message.id}`,
-      p_payload: { messageId: message.id, type: message.type ?? "unknown" },
+  try {
+    await processInboundMessage({
+      message,
+      metadata,
+      displayName,
+      receivedAt: params.receivedAt ?? new Date(),
     });
-
-    if (claimError) {
-      logger.error("whatsapp.claim_failed", { error: claimError });
-      retryable = true;
-      continue;
-    }
-    if (!claim?.claimed) {
-      logger.info("whatsapp.duplicate_message", { messageId: message.id, status: claim?.status });
-      // Another worker holds the lease; ask Meta to retry rather than dropping
-      // the message if that worker is actually dead.
-      if (claim?.status === "processing") retryable = true;
-      continue;
-    }
-
-    try {
-      await processInboundMessage({
-        message,
-        metadata: event.metadata,
-        displayName: event.contact?.profile?.name,
-      });
-      await markInboundWhatsappProcessed(message.id);
-      await completeEvent(claim.event_id, "processed");
-    } catch (error) {
-      logger.error("whatsapp.process_failed", { error, messageId: message.id });
-      await completeEvent(claim.event_id, "failed", safeError(error));
-      retryable = true;
-    }
+    await markInboundWhatsappProcessed(message.id);
+    await completeEvent(claim.event_id, "processed");
+    return { retryable: false };
+  } catch (error) {
+    logger.error("whatsapp.process_failed", { error, messageId: message.id });
+    await completeEvent(claim.event_id, "failed", safeError(error));
+    return { retryable: true };
   }
+}
 
-  return { retryable };
+export async function processWhatsappStatus(params: {
+  status: WhatsappStatus;
+  metadata: WhatsappMetadata;
+  receivedAt?: Date;
+}): Promise<{ retryable: boolean }> {
+  try {
+    await updateWhatsappDeliveryStatus({
+      status: params.status,
+      metadata: params.metadata,
+      receivedAt: params.receivedAt ?? new Date(),
+    });
+    return { retryable: false };
+  } catch (error) {
+    logger.error("whatsapp.status_failed", { error });
+    return { retryable: true };
+  }
 }
 
 async function processInboundMessage(params: {
   message: WhatsappInboundMessage;
   metadata: WhatsappMetadata;
   displayName?: string;
+  receivedAt: Date;
 }): Promise<void> {
-  const { message, metadata, displayName } = params;
+  const { message, metadata, displayName, receivedAt } = params;
   const from = message.from!.trim();
-  const receivedAt = messageDate(message);
   const toPhone = metadata.display_phone_number ?? metadata.phone_number_id ?? "kontaflow";
   const text = messageText(message);
   const body = text ?? null;

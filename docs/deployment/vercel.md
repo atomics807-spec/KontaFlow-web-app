@@ -48,7 +48,7 @@ comments are in `.env.example`; the minimum production set is:
 | AI | `OPENAI_API_KEY`, `OPENAI_MODEL`, optional `OPENAI_BASE_URL` |
 | Cron | `CRON_SECRET` (at least 32 random bytes), `HEALTHCHECK_TOKEN` |
 | USSD | `USSD_SERVICE_CODE`, `USSD_CALLBACK_TOKEN`, `USSD_SESSION_TTL_SECONDS` |
-| WhatsApp | `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_APP_SECRET`, `WHATSAPP_GRAPH_VERSION` |
+| WhatsApp | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_WHATSAPP_NUMBER` |
 | Payments | `PAYMENT_MODE`, `PAYMENT_PROVIDER` and the matching MTN/Orange/aggregator credentials |
 | Security | `TRUSTED_ORIGINS` if a proxy rewrites the host, `SESSION_COOKIE_MAX_AGE_SECONDS`, rate-limit values |
 

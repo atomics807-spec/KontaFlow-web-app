@@ -1,7 +1,7 @@
 import { getPublicEnv, getServerEnv } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendEmail } from "@/lib/integrations/email";
-import { safeEqual } from "@/lib/integrations/whatsapp";
+import { safeEqual } from "@/lib/security/safe-equal";
 import { resolveLocale } from "@/lib/i18n/config";
 import { getDictionary } from "@/lib/i18n/server";
 import { interpolate } from "@/lib/i18n/interpolate";

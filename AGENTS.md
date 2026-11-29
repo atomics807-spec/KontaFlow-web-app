@@ -142,10 +142,10 @@ works, but `supabase migration up` / `npm run db:push` is preferred.
 * In-app notices are deduplicated by the partial unique index
   `notifications_report_delivery_key` on `(workspace_id, user_id,
   data->>'report_kind', data->>'report_date')` where the channel is `in_app`.
-* Email uses a Resend idempotency key per recipient/report. WhatsApp uses the
-  free-form message inside the 24-hour service window and
-  `WHATSAPP_REPORT_TEMPLATE_NAME` outside it; the approved template needs five
-  body parameters: workspace, period, income, expenses and net.
+* Email uses a Resend idempotency key per recipient/report. WhatsApp sends a
+  Twilio free-form message inside the 24-hour service window; outside it the
+  report uses `TWILIO_REPORT_CONTENT_SID` when configured, otherwise it is
+  skipped.
 * Report copy is localized per recipient (`en`, `fr`, `pcm`), independent of
   the recipient's UI locale. Use `src/lib/reports/scheduled.ts` for the report
   model and `src/lib/reports/data.ts` for the summary/report RPC reads.
@@ -451,6 +451,23 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 * Menu categories come from `listUssdCategories`; `Stock purchases` is shown
   as `Inventory` and `Other expenses` as `Other` for short USSD menus.
 * Full setup and provider checklist: `docs/integrations/ussd.md`.
+
+## WhatsApp channel (Twilio)
+
+* Callback: `POST /api/whatsapp`, `application/x-www-form-urlencoded`. Twilio
+  sends `MessageSid`, `From`, `To`, `Body`, `ProfileName`, `NumMedia`; status
+  callbacks send `MessageStatus`, `ErrorCode`, `ErrorMessage`.
+* Verify `X-Twilio-Signature` with `twilio.validateRequest` over
+  `NEXT_PUBLIC_APP_URL` + `/api/whatsapp` and the sorted form fields.
+  `TWILIO_AUTH_TOKEN` is required. There is no GET challenge.
+* Normalise `whatsapp:+237...` to digits before lookup; outbound `From`/`To`
+  use `whatsapp:+...`. `TWILIO_WHATSAPP_NUMBER` is the sender in E.164 form.
+* Statuses map to the stored enum: `undelivered`/`canceled` -> `failed`,
+  `accepted` -> `sent`, unknown -> `queued`. Never regress a delivery state.
+* Free-form replies require the 24-hour window; outside it the adapter returns
+  `outside_window`. Reports use `TWILIO_REPORT_CONTENT_SID` and link codes use
+  `TWILIO_VERIFICATION_CONTENT_SID` when those optional Content SIDs are set.
+* Full setup and provider checklist: `docs/integrations/channels.md`.
 
 ## Plans, entitlements and trials
 

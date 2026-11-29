@@ -221,7 +221,7 @@ export const legalEn: LegalDoc[] = [
       {
         heading: "4. Subprocessors",
         paragraphs: [
-          "The service relies on providers for hosting and database infrastructure (Supabase), deployment and edge delivery (Vercel and Cloudflare), email (Resend), SMS and USSD (Africa's Talking), WhatsApp messaging (Meta and its approved providers), and AI processing (OpenAI).",
+          "The service relies on providers for hosting and database infrastructure (Supabase), deployment and edge delivery (Vercel and Cloudflare), email (Resend), SMS and USSD (Africa's Talking), WhatsApp messaging (Twilio), and AI processing (OpenAI).",
           "The exact providers enabled can vary by deployment. We require appropriate confidentiality and data-protection commitments and will communicate material changes that affect how business data is processed.",
         ],
       },
