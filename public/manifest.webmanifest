@@ -1,6 +1,6 @@
 {
   "id": "/",
-  "name": "KontaFlow — Bookkeeping & AI business intelligence",
+  "name": "KontaFlow",
   "short_name": "KontaFlow",
   "description": "Multi-tenant bookkeeping for African businesses. Record money on web, USSD, WhatsApp or offline and get answers from your own ledger.",
   "start_url": "/",
